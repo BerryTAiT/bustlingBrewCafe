@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Bustling Brew Cafe</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --cream: #FFF7EB;
+      --latte: #F3E1C8;
+      --wood: #8C583A;
+      --wood-dark: #5C3621;
+      --terracotta: #D96B43;
+      --terracotta-dark: #B54F2B;
+      --sage: #5FA67E;
+      --sage-dark: #43825F;
+      --gold: #F4B942;
+      --gold-dark: #C98E1D;
+      --espresso: #3B2316;
+      --coral: #E05A5A;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #4A2E1E;
+      font-family: 'Varela Round', sans-serif;
+      color: var(--espresso);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding-left: 44px; /* safe clearance from top-left host Play button */
+    }
+
+    .hud-bar.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--cream);
+      border: 3px solid var(--wood-dark);
+      border-radius: 999px;
+      padding: 6px 14px;
+      box-shadow: 0 4px 0 rgba(59, 35, 22, 0.35);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--espresso);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .hud-pill .pill-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .hud-pill.gold-pill {
+      background: #FFF3CC;
+      border-color: var(--gold-dark);
+    }
+
+    .hud-pill.day-pill {
+      background: #FCE6D6;
+      border-color: var(--terracotta-dark);
+    }
+
+    .day-timer-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .day-timer-track {
+      width: 64px;
+      height: 10px;
+      background: #E2CBB2;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 2px solid var(--wood-dark);
+    }
+
+    .day-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--sage), var(--gold));
+      border-radius: 999px;
+      transition: width 0.25s linear;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 3px solid var(--wood-dark);
+      background: var(--terracotta);
+      color: #FFFDF9;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--wood-dark);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+      position: relative;
+    }
+
+    .hud-btn:hover {
+      background: #E47850;
+    }
+
+    .hud-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--wood-dark);
+    }
+
+    .hud-btn.secondary {
+      background: var(--cream);
+      color: var(--espresso);
+    }
+
+    .hud-btn.secondary:hover {
+      background: #FFF0DB;
+    }
+
+    .hud-btn .badge-dot {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--wood-dark);
+      display: none;
+    }
+
+    .hud-btn.has-affordable .badge-dot {
+      display: block;
+    }
+
+    /* Bottom Tray & Toast */
+    .hud-bottom {
+      display: none;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-bottom.visible {
+      display: flex;
+    }
+
+    .tray-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--cream);
+      border: 3px solid var(--wood-dark);
+      border-radius: 20px;
+      padding: 6px 14px;
+      box-shadow: 0 4px 0 rgba(59, 35, 22, 0.35);
+      pointer-events: auto;
+    }
+
+    .tray-label {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 16px;
+      color: var(--wood);
+      margin-right: 4px;
+    }
+
+    .tray-slot {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--latte);
+      border: 2px dashed #B58C69;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--espresso);
+    }
+
+    .tray-slot.filled {
+      background: #FFFDF9;
+      border: 2.5px solid var(--sage-dark);
+    }
+
+    .vip-banner {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #FFE08A, #F4B942);
+      border: 3px solid var(--wood-dark);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 18px;
+      color: var(--espresso);
+      box-shadow: 0 4px 0 rgba(59, 35, 22, 0.35);
+      animation: popIn 0.25s ease;
+    }
+
+    .vip-banner.visible {
+      display: inline-flex;
+    }
+
+    .hint-pill {
+      background: rgba(59, 35, 22, 0.82);
+      color: #FFF7EB;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 14px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Title Overlay */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(59, 35, 22, 0.28) 0%, rgba(42, 22, 12, 0.62) 100%);
+      pointer-events: auto;
+      z-index: 20;
+      padding: 16px;
+    }
+
+    .screen-overlay.visible {
+      display: flex;
+    }
+
+    .cafe-card {
+      background: var(--cream);
+      border: 4px solid var(--wood-dark);
+      border-radius: 28px;
+      padding: 26px 32px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 10px 0 var(--wood-dark), 0 18px 36px rgba(0, 0, 0, 0.35);
+      position: relative;
+    }
+
+    .awning-stripe {
+      position: absolute;
+      top: -16px;
+      left: 28px;
+      right: 28px;
+      height: 22px;
+      border-radius: 12px;
+      border: 3px solid var(--wood-dark);
+      background: repeating-linear-gradient(
+        90deg,
+        var(--terracotta) 0px,
+        var(--terracotta) 22px,
+        #FFF7EB 22px,
+        #FFF7EB 44px
+      );
+      box-shadow: 0 3px 0 rgba(59, 35, 22, 0.25);
+    }
+
+    .title-logo {
+      font-family: 'Lilita One', sans-serif;
+      font-size: clamp(32px, 6vw, 48px);
+      line-height: 1.05;
+      color: var(--terracotta-dark);
+      margin: 12px 0 6px;
+      text-shadow: 0 3px 0 #F3D3B3;
+    }
+
+    .title-sub {
+      font-size: 16px;
+      color: var(--wood);
+      margin: 0 0 18px;
+      line-height: 1.4;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 52px;
+      padding: 12px 34px;
+      border-radius: 999px;
+      border: 3px solid var(--wood-dark);
+      background: var(--sage);
+      color: #FFFFFF;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 24px;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 var(--wood-dark);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      background: #6DB58C;
+    }
+
+    .primary-cta:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--wood-dark);
+    }
+
+    .primary-cta.warm {
+      background: var(--terracotta);
+    }
+
+    .primary-cta.warm:hover {
+      background: #E47850;
+    }
+
+    .controls-chip {
+      margin-top: 14px;
+      display: inline-block;
+      background: var(--latte);
+      border: 2px solid #D1B392;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-size: 14px;
+      color: var(--espresso);
+    }
+
+    /* Shop Modal */
+    .shop-card {
+      max-width: 640px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 22px 24px;
+    }
+
+    .shop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .shop-title {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 28px;
+      color: var(--espresso);
+      margin: 0;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      overflow-y: auto;
+      padding: 2px 2px 6px;
+    }
+
+    .upgrade-item {
+      background: #FFFDF9;
+      border: 3px solid #D4B596;
+      border-radius: 20px;
+      padding: 12px 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-name {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 18px;
+      color: var(--espresso);
+      margin: 0;
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      color: var(--wood);
+      margin: 2px 0 0;
+      line-height: 1.3;
+    }
+
+    .level-pips {
+      display: flex;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .pip {
+      width: 14px;
+      height: 8px;
+      border-radius: 999px;
+      background: #E2CEB8;
+      border: 1.5px solid var(--wood-dark);
+    }
+
+    .pip.filled {
+      background: var(--gold);
+    }
+
+    .buy-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 14px;
+      border: 2.5px solid var(--wood-dark);
+      background: var(--sage);
+      color: #FFFFFF;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 17px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--wood-dark);
+      transition: transform 0.08s ease;
+    }
+
+    .buy-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--wood-dark);
+    }
+
+    .buy-btn:disabled {
+      background: #C9B9A8;
+      color: #6B5748;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .buy-btn.maxed {
+      background: var(--gold);
+      color: var(--espresso);
+    }
+
+    /* Summary stats */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat-box {
+      background: var(--latte);
+      border: 2.5px solid #C9A988;
+      border-radius: 16px;
+      padding: 10px 8px;
+    }
+
+    .stat-val {
+      font-family: 'Lilita One', sans-serif;
+      font-size: 24px;
+      color: var(--espresso);
+    }
+
+    .stat-lbl {
+      font-size: 13px;
+      color: var(--wood);
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.86); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* Compact phone / narrow editor responsiveness */
+    @media (max-width: 720px) {
+      .hud-pill {
+        padding: 5px 10px;
+        font-size: 14px;
+      }
+      .hud-btn {
+        padding: 6px 12px;
+        font-size: 15px;
+      }
+      .day-timer-track {
+        width: 44px;
+      }
+      .shop-grid {
+        grid-template-columns: 1fr;
+      }
+      .hint-pill {
+        display: none;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .cafe-card {
+        padding: 16px 20px;
+      }
+      .title-logo {
+        font-size: 30px;
+      }
+      .title-sub {
+        font-size: 14px;
+        margin-bottom: 12px;
+      }
+      .primary-cta {
+        min-height: 44px;
+        padding: 8px 24px;
+        font-size: 20px;
+      }
+      .shop-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Gameplay Top HUD -->
+    <div id="hud-bar" class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-pill day-pill" id="hud-day-pill">
+          <span id="hud-day-text">Day 1</span>
+          <div class="day-timer-wrap">
+            <div class="day-timer-track">
+              <div id="hud-day-fill" class="day-timer-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hud-pill" id="hud-coins-pill" title="Coins">
+          <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" fill="#F4B942" stroke="#5C3621" stroke-width="2.2" />
+            <circle cx="12" cy="12" r="6.5" fill="none" stroke="#FFF3CC" stroke-width="1.8" />
+            <text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" fill="#5C3621">£</text>
+          </svg>
+          <span id="hud-coins">0</span>
+        </div>
+        <div class="hud-pill gold-pill" id="hud-badges-pill" title="Golden Badges">
+          <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="12,2 15.1,8.3 22,9.3 17,14.2 18.2,21 12,17.7 5.8,21 7,14.2 2,9.3 8.9,8.3" fill="#F4B942" stroke="#5C3621" stroke-width="2" stroke-linejoin="round" />
+          </svg>
+          <span id="hud-badges">0</span>
+        </div>
+        <div class="hud-pill" id="hud-rep-pill" title="Cafe Reputation">
+          <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21s-7-4.5-9.2-8.4C1.1 9.5 2.7 5.5 6.4 5.2c2.2-.2 4 1.1 5.6 2.8 1.6-1.7 3.4-3 5.6-2.8 3.7.3 5.3 4.3 3.6 7.4C19 16.5 12 21 12 21z" fill="#E05A5A" stroke="#5C3621" stroke-width="2" />
+          </svg>
+          <span id="hud-lives">5</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-shop" class="hud-btn" type="button">
+          <span>Shop</span>
+          <span class="badge-dot"></span>
+        </button>
+        <button id="btn-mute" class="hud-btn secondary" type="button" aria-label="Toggle Sound">
+          <span id="mute-label">Sound</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom HUD -->
+    <div id="hud-bottom" class="hud-bottom">
+      <div class="tray-bar">
+        <span class="tray-label">Tray</span>
+        <div id="tray-slot-0" class="tray-slot">—</div>
+        <div id="tray-slot-1" class="tray-slot">—</div>
+        <button id="btn-clear-tray" class="hud-btn secondary" type="button" style="min-height:36px;min-width:36px;padding:4px 10px;font-size:14px;">Bin</button>
+      </div>
+
+      <div id="vip-banner" class="vip-banner">
+        <span>VIP Critic Arrived!</span>
+      </div>
+
+      <div id="controls-hint" class="hint-pill">Click stations &amp; tables to serve • WASD + Space</div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="screen-overlay visible">
+    <div class="cafe-card">
+      <div class="awning-stripe"></div>
+      <h1 class="title-logo">Bustling Brew Cafe</h1>
+      <p class="title-sub">Brew velvety lattes, chill iced matcha, and serve fresh pastries before patrons lose their patience. Impress the VIP Food Critic for a Golden Badge!</p>
+      <button id="btn-play" class="primary-cta" type="button">Play</button>
+      <div>
+        <span id="title-controls-chip" class="controls-chip">Tap or click stations &amp; tables to serve</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade Shop Overlay -->
+  <div id="shop-overlay" class="screen-overlay">
+    <div class="cafe-card shop-card">
+      <div class="shop-header">
+        <h2 class="shop-title">Cafe Upgrade Shop</h2>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="hud-pill" style="box-shadow:none;">
+            <span id="shop-coins">0</span> Coins
+          </div>
+          <button id="btn-close-shop" class="hud-btn secondary" type="button">Close</button>
+        </div>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Day Complete / Shift Over Overlay -->
+  <div id="summary-overlay" class="screen-overlay">
+    <div class="cafe-card">
+      <div class="awning-stripe"></div>
+      <h2 id="summary-title" class="title-logo" style="font-size:34px;">Day 1 Complete!</h2>
+      <p id="summary-sub" class="title-sub">Splendid service today! Spend your Coins on upgrades before tomorrow's rush.</p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div id="sum-served" class="stat-val">0</div>
+          <div class="stat-lbl">Served</div>
+        </div>
+        <div class="stat-box">
+          <div id="sum-coins" class="stat-val">+0</div>
+          <div class="stat-lbl">Coins Earned</div>
+        </div>
+        <div class="stat-box">
+          <div id="sum-badges" class="stat-val">0</div>
+          <div class="stat-lbl">Golden Badges</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-summary-shop" class="primary-cta warm" type="button">Upgrade Shop</button>
+        <button id="btn-next-day" class="primary-cta" type="button">Next Day</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
